@@ -173,7 +173,7 @@ jobs:
       - run: cargo test --locked -p dvarapala --no-default-features
       # RFC 0008 case 8: the committed C header matches the ABI. Keep the
       # version in step with mise.toml.
-      - uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cbindgen@0.29.4
       - name: header
@@ -316,7 +316,7 @@ jobs:
         with:
           install_only: true
       - if: steps.has.outputs.e2e == 'true'
-        uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - if: steps.has.outputs.e2e == 'true'
         run: deploy/e2e/run.sh default
       - if: failure() && steps.has.outputs.e2e == 'true'
@@ -437,7 +437,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check
 
@@ -466,7 +466,7 @@ jobs:
       - if: steps.pick.outputs.targets != ''
         run: rustup toolchain install nightly --profile minimal
       - if: steps.pick.outputs.targets != ''
-        uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-fuzz
       - if: steps.pick.outputs.targets != ''
@@ -481,8 +481,16 @@ jobs:
         run: |
           # install-action ships a musl cargo-fuzz, which defaults to the
           # musl target; ASan needs glibc
-          for t in $TARGETS; do
-            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$t" -- -max_total_time=60
+          tgt=x86_64-unknown-linux-gnu
+          # one build of every target (parallel), then the runs reuse it
+          cargo +nightly fuzz build --target $tgt
+          # 5 minutes of fuzzing in all, 10 to 60 s a target; the nightly
+          # fuzz.yml gives every target 10 minutes
+          set -- $TARGETS
+          per=$(( 300 / $# )); [ $per -gt 60 ] && per=60; [ $per -lt 10 ] && per=10
+          echo "fuzzing $# targets for ${per}s each"
+          for t in "$@"; do
+            cargo +nightly fuzz run --target $tgt "$t" -- -max_total_time=$per
           done
       - if: failure() && steps.pick.outputs.targets != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

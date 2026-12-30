@@ -209,8 +209,8 @@ file keeps the old one. ALPN offers `h2` and `http/1.1`.
 ## `[quic]`
 
 HTTP/3 over QUIC ([RFC 0006](rfc/0006-http3.md)), experimental, in builds
-with the `http3` feature (no published binary or image has it: build
-from source). Set `listen` to open a UDP
+with the `http3` feature (in the container image, not in the release
+tarballs, Homebrew or `install.sh`: build from source for those). Set `listen` to open a UDP
 socket next to the TCP listener, reverse mode only. It needs `[tls]`: the
 same certificate (reloaded by `SIGHUP` too), TLS 1.3 only, ALPN `h3`, no
 0-RTT. The handshake timeout is `tls.handshake_timeout`. HTTP/3 requests go
@@ -438,8 +438,8 @@ schema version than the binary's counts as a store failure.
 ## `[xdp]`
 
 XDP fast path ([RFC 0011](rfc/0011-xdp.md)), Linux only, in builds with
-the `xdp` feature (no published binary or image has it: build from
-source). Not for the operator's gateway pods, which run without
+the `xdp` feature (in the container image, not in the release tarballs,
+Homebrew or `install.sh`: build from source for those). Not for the operator's gateway pods, which run without
 privileges. An eBPF program on `interface` drops
 blocked sources and per-source packet floods in the driver, before the
 kernel builds a socket buffer. It needs `CAP_BPF` and `CAP_NET_ADMIN` (or
@@ -674,7 +674,7 @@ the detector its baseline: `rate_limit.rate`, `rate_limit.burst`,
 `trusted_proxies`, `history.retention`, `detection.mode`, `detection.attack_rate_factor`,
 `[challenge]` (passes stay valid while `secret` is unchanged),
 `[fingerprint]`, `[[routes]]` (route tables start empty when the list
-changes), `[intel]` (`path` feeds and `geoip` are reread; a `url` feed
+changes, or when `[[intel.feed]]` is reordered, added to or removed from while a route has `feeds`), `[intel]` (`path` feeds and `geoip` are reread; a `url` feed
 whose keys are unchanged keeps its list and refresh task), `ml.model` and `ml.threshold` (the model file is reread, client
 features stay), `[concurrency]` but `mode` (the requests in flight stay) and `[waf]` (the agent connections stay while `endpoint`,
 `max_body` and `max_concurrent` do). Every other key keeps its running value and is named in the
@@ -954,8 +954,8 @@ the virtual time span, then the `dvarapala_requests_total`,
 `dvarapala_waf_*` series as `/metrics` shows them. With `[waf]` enabled,
 each line is sent to the agent too, without a body: a rule set can be
 tried on a past log before `mode = "enforce"`. `--out` writes `{"line":N,"status":S}` per replayed
-line. `upstream`, `[pool]`, `[tls]`, `[quic]`, `[l4]`, `[store]`, `[xdp]` and
-`[admin]` are ignored, named in one `replay ignores` warning. A config that
+line. `upstream`, `[pool]`, `[tls]`, `[quic]`, `[l4]`, `[store]`, `[xdp]`,
+`[admin]`, `[intel]` and `[concurrency]` are ignored, named in one `replay ignores` warning. A config that
 does not load or a log that cannot be opened exits with status 2.
 
 ## Metrics

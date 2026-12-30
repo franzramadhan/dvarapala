@@ -5,10 +5,12 @@ name: title-check
 # the list, and a subject that does not start with an uppercase letter.
 # The body must not carry agent session links (claude.ai/code/session_...):
 # they leak private context into a public repo.
-# pull_request_target: also runs for PRs from forks; it reads only the title
-# and body from the event and never checks out the PR's code.
+# pull_request, not pull_request_target: GitHub restricts
+# pull_request_target on public repositories by default (every run ended in
+# startup_failure from 2026-12-03). The job reads only the title and body
+# from the event and needs no write token, so fork PRs work too.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -20,7 +22,7 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      - uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6.1.1
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
