@@ -12,14 +12,22 @@ use super::*;
 const BASE: &str = "upstream = \"http://127.0.0.1:8081\"\nlisten = \"127.0.0.1:8080\"\n";
 
 fn reloader(path: &str) -> Reloader {
+    reloader_with(path, None, Instant::now)
+}
+
+fn reloader_with(
+    path: &str,
+    detection: Option<dvarapala_l7::Detection>,
+    now: fn() -> Instant,
+) -> Reloader {
     let start = config::load(Some(Path::new(path))).unwrap();
     let layer = RateLimitLayer::new(RateLimitConfig {
         limit: Limit::new(10, 10).unwrap(),
         max_clients: NonZeroUsize::new(16).unwrap(),
         trusted: TrustedProxies::new(Vec::new()),
-        detection: None,
+        detection,
         scoring: None,
-        now: Instant::now,
+        now,
         cluster: None,
         block: None,
         challenge: None,
@@ -239,6 +247,62 @@ fn a_reordered_feed_list_keeps_route_feeds_on_their_names() {
         assert_eq!(r.reload().result, Ok(vec![]));
         assert_eq!(status(&layer, "192.0.2.7"), 403);
         assert_eq!(status(&layer, "198.51.100.7"), 200);
+        Ok(())
+    });
+}
+
+static CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn clock() -> Instant {
+    static BASE: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    *BASE.get_or_init(Instant::now)
+        + std::time::Duration::from_secs(CLOCK.load(std::sync::atomic::Ordering::SeqCst))
+}
+
+// issue 408: a reload that raises rate_limit.rate moves the heavy hitter
+// threshold with it (allowance 20 at 10/10, 300 at 100/200, 1 s window)
+#[test]
+fn reloaded_rate_moves_the_heavy_hitter_threshold() {
+    crate::config::jail(|j| {
+        j.create_file(
+            "d.toml",
+            &format!("{BASE}[rate_limit]\nrate = 10\nburst = 10\n"),
+        )?;
+        let r = reloader_with(
+            "d.toml",
+            Some(dvarapala_l7::Detection {
+                detect: dvarapala_engine::DetectConfig {
+                    warmup_windows: 1,
+                    trigger_windows: 1,
+                    ..Default::default()
+                },
+                enforce: true,
+                attack_rate_factor: 0.1,
+            }),
+            clock,
+        );
+        j.create_file(
+            "d.toml",
+            &format!("{BASE}[rate_limit]\nrate = 100\nburst = 200\n"),
+        )?;
+        assert!(r.reload().result.is_ok());
+        let layer = r.layer.as_ref().unwrap();
+        let ip = |i: u32| std::net::Ipv4Addr::from(0xc633_6400 | i).to_string();
+        let step = |n| CLOCK.store(n, std::sync::atomic::Ordering::SeqCst);
+        for i in 0..50 {
+            status(layer, &ip(i));
+        }
+        step(1);
+        for i in 0..3000 {
+            status(layer, &ip(1000 + i % 200));
+        }
+        for _ in 0..50 {
+            status(layer, &ip(1));
+        }
+        step(2);
+        status(layer, &ip(2000));
+        // 50 requests is under the new allowance of 300
+        assert!(layer.top().is_empty(), "{:?}", layer.top());
         Ok(())
     });
 }
