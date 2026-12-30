@@ -215,3 +215,31 @@ fn a_changed_path_feed_applies_on_reload() {
         Ok(())
     });
 }
+
+// issue 385: a route names its feed, so a reorder must not move it
+#[test]
+fn a_reordered_feed_list_keeps_route_feeds_on_their_names() {
+    crate::config::jail(|j| {
+        j.create_file("tor.txt", "192.0.2.0/24\n")?;
+        j.create_file("partners.txt", "198.51.100.0/24\n")?;
+        let feed = |n: &str| {
+            format!(
+                "[[intel.feed]]\nname = \"{n}\"\npath = \"{n}.txt\"\naction = \"tag\"\nmode = \"enforce\"\n"
+            )
+        };
+        let route = "[[routes]]\nname = \"login\"\npath = \"/\"\nfeeds = [\"tor\"]\ndeny = true\n";
+        j.create_file("tor.txt", "192.0.2.0/24\n")?;
+        j.create_file("d.toml", &format!("{BASE}{}{route}", feed("tor")))?;
+        let r = reloader("d.toml");
+        r.start_intel()?;
+        let layer = r.layer.clone().unwrap();
+        j.create_file(
+            "d.toml",
+            &format!("{BASE}{}{}{route}", feed("partners"), feed("tor")),
+        )?;
+        assert_eq!(r.reload().result, Ok(vec![]));
+        assert_eq!(status(&layer, "192.0.2.7"), 403);
+        assert_eq!(status(&layer, "198.51.100.7"), 200);
+        Ok(())
+    });
+}
