@@ -153,7 +153,15 @@ impl Reloader {
             restart.push("fingerprint (JA4 at the TLS listener)");
         }
         let mut routes = lock(&self.routes);
-        if new.routes == *routes {
+        // route bits are positions in `[[intel.feed]]`: a moved feed needs a recompile
+        let moved = new.routes.iter().any(|r| !r.feeds.is_empty())
+            && !lock(&self.current)
+                .intel
+                .feed
+                .iter()
+                .map(|f| &f.name)
+                .eq(new.intel.feed.iter().map(|f| &f.name));
+        if new.routes == *routes && !moved {
             reload.routes = None;
         }
         // RFC 0029: reread on every reload, swapped only when the bytes change
