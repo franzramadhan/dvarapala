@@ -2,7 +2,7 @@
 
 | Status | Date | PR | Release |
 |---|---|---|---|
-| draft | 2026-12-21 | | |
+| accepted | 2026-12-30 | | |
 
 > Routes can match a normalized request path, and requests whose path has ambiguous encodings are refused, so a route `path` condition decides on the path the upstream actually serves.
 

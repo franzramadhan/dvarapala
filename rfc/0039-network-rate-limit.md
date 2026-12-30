@@ -2,7 +2,7 @@
 
 | Status | Date | PR | Release |
 |---|---|---|---|
-| draft | 2026-12-09 | | |
+| accepted | 2026-12-30 | | |
 
 > An optional second token bucket per client network (an IPv6 /48 by default) on top of the per-client one. A sender that holds many IPv6 /64s can then no longer multiply the per-client limit by the number of /64s it rotates through, or churn the client table.
 

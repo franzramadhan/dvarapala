@@ -2,7 +2,7 @@
 
 | Status | Date | PR | Release |
 |---|---|---|---|
-| draft | 2026-11-20 | | |
+| accepted | 2026-12-30 | | |
 
 > An enforced `deny` feed (RFC 0031) can opt in to the XDP block list (RFC 0011). Its networks are dropped in the driver, and each refresh adds and removes them, so a reputation list costs no handshake, no socket and no rate limiter lookup.
 
