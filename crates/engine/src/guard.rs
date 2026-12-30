@@ -227,8 +227,12 @@ mod tests {
     }
 
     fn challenging(mode: ChallengeMode, enforce: bool) -> Guard {
+        enforcing(Limit::new(10, 20).unwrap(), mode, enforce)
+    }
+
+    fn enforcing(limit: Limit, mode: ChallengeMode, enforce: bool) -> Guard {
         Guard::new(GuardConfig {
-            limit: Limit::new(10, 20).unwrap(),
+            limit,
             max_clients: NonZeroUsize::new(1024).unwrap(),
             detection: Some(GuardDetection {
                 detect: DetectConfig {
@@ -247,6 +251,11 @@ mod tests {
     /// A quiet window, then a flood from one heavy /24 and many small
     /// sources, so the detector is in `Attack` at the returned instant.
     fn attack(g: &mut Guard) -> Instant {
+        attack_with(g, 500)
+    }
+
+    /// `attack` with `heavy` requests from `key(1)` in the flood window.
+    fn attack_with(g: &mut Guard, heavy: u32) -> Instant {
         let t0 = Instant::now();
         let src = |i: u32| ClientKey::from(IpAddr::V4(Ipv4Addr::from(0xc633_0000 | i << 8)));
         for i in 0..50 {
@@ -256,7 +265,7 @@ mod tests {
         for i in 0..3000 {
             g.check(src(i % 200), t1);
         }
-        for _ in 0..500 {
+        for _ in 0..heavy {
             g.check(key(1), t1);
         }
         let t2 = t1 + Duration::from_secs(1);
@@ -335,6 +344,28 @@ mod tests {
         assert_eq!(g.check(key(1), t).verdict, Verdict::Drop);
         let bad = g.retune(Limit::new(10, 20).unwrap(), true, 0.0, ChallengeMode::Off);
         assert!(bad.is_err());
+    }
+
+    // a reload moves the heavy hitter threshold with the limit (allowance
+    // 30 at 10/20, 300 at 100/200, one second window)
+    #[test]
+    fn retune_up_raises_the_heavy_hitter_threshold() {
+        let mut g = challenging(ChallengeMode::Off, true);
+        g.retune(Limit::new(100, 200).unwrap(), true, 0.1, ChallengeMode::Off)
+            .unwrap();
+        let t = attack_with(&mut g, 50);
+        assert!(!g.detector().unwrap().is_heavy(key(1).into()));
+        assert_ne!(g.check(key(1), t).verdict, Verdict::Drop);
+    }
+
+    #[test]
+    fn retune_down_lowers_the_heavy_hitter_threshold() {
+        let mut g = enforcing(Limit::new(100, 200).unwrap(), ChallengeMode::Off, true);
+        g.retune(Limit::new(10, 20).unwrap(), true, 0.1, ChallengeMode::Off)
+            .unwrap();
+        let t = attack_with(&mut g, 50);
+        assert!(g.detector().unwrap().is_heavy(key(1).into()));
+        assert_eq!(g.check(key(1), t).verdict, Verdict::Drop);
     }
 
     // RFC 0013 case 10
