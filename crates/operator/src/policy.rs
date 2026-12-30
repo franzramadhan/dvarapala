@@ -382,10 +382,9 @@ mod tests {
             "ml.model",
             "ml.threshold",
         ] {
-            assert!(
-                in_place.contains(k.rsplit_once('.').map_or(k, |(_, l)| l)),
-                "{k}"
-            );
+            // the part after the section, quoted as in the `in_place` arms
+            let rest = k.split_once('.').map_or(k, |(_, r)| r);
+            assert!(in_place.contains(&format!("\"{rest}\"")), "{k}");
             assert!(RELOADABLE.contains(&k), "{k} missing from RELOADABLE");
         }
         for k in [
