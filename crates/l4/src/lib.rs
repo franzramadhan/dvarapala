@@ -8,8 +8,8 @@ mod config;
 mod conn;
 mod limits;
 mod listener;
-mod retry;
 pub mod proxy_protocol;
+mod retry;
 
 pub use body::{BodyRate, MinBodyRate, TooSlow, is_too_slow};
 pub use config::{L4Config, L4Error, ProxyProtocol};

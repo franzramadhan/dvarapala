@@ -66,9 +66,7 @@ pub async fn serve(addr: SocketAddr, admin: Admin) -> io::Result<()> {
     let slots = Arc::new(Semaphore::new(MAX_CONNS));
     tokio::spawn(async move {
         loop {
-            let Ok((stream, peer)) = listener.accept().await else {
-                continue;
-            };
+            let (stream, peer) = dvarapala_l4::accept_retry(|| listener.accept()).await;
             // over the bound: close it instead of queueing
             let Ok(slot) = slots.clone().try_acquire_owned() else {
                 continue;

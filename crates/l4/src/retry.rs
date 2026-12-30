@@ -24,6 +24,7 @@ where
                     tracing::warn!(error = %e, "accept failed");
                     logged = Some(Instant::now());
                 }
+                tokio::time::sleep(BACKOFF).await;
             }
         }
     }
