@@ -383,4 +383,23 @@ mod tests {
             );
         }
     }
+
+    // RFC 0019 case 10, issue 409
+    #[test]
+    fn retention_keys_keep_the_restart_hash() {
+        let h = |a: &str, b: &str| {
+            let a = render(a).unwrap();
+            let b = render(b).unwrap();
+            assert_ne!(a.hash, b.hash);
+            assert_eq!(a.restart_hash, b.restart_hash);
+        };
+        h(
+            "[history]\nretention = \"1d\"\n",
+            "[history]\nretention = \"7d\"\n",
+        );
+        h(
+            "[ml.llm]\nretention = \"1d\"\n",
+            "[ml.llm]\nretention = \"7d\"\n",
+        );
+    }
 }
