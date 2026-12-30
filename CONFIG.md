@@ -209,8 +209,8 @@ file keeps the old one. ALPN offers `h2` and `http/1.1`.
 ## `[quic]`
 
 HTTP/3 over QUIC ([RFC 0006](rfc/0006-http3.md)), experimental, in builds
-with the `http3` feature (no published binary or image has it: build
-from source). Set `listen` to open a UDP
+with the `http3` feature (in the container image, not in the release
+tarballs, Homebrew or `install.sh`: build from source for those). Set `listen` to open a UDP
 socket next to the TCP listener, reverse mode only. It needs `[tls]`: the
 same certificate (reloaded by `SIGHUP` too), TLS 1.3 only, ALPN `h3`, no
 0-RTT. The handshake timeout is `tls.handshake_timeout`. HTTP/3 requests go
@@ -438,8 +438,8 @@ schema version than the binary's counts as a store failure.
 ## `[xdp]`
 
 XDP fast path ([RFC 0011](rfc/0011-xdp.md)), Linux only, in builds with
-the `xdp` feature (no published binary or image has it: build from
-source). Not for the operator's gateway pods, which run without
+the `xdp` feature (in the container image, not in the release tarballs,
+Homebrew or `install.sh`: build from source for those). Not for the operator's gateway pods, which run without
 privileges. An eBPF program on `interface` drops
 blocked sources and per-source packet floods in the driver, before the
 kernel builds a socket buffer. It needs `CAP_BPF` and `CAP_NET_ADMIN` (or
