@@ -228,7 +228,6 @@ fn a_reordered_feed_list_keeps_route_feeds_on_their_names() {
             )
         };
         let route = "[[routes]]\nname = \"login\"\npath = \"/\"\nfeeds = [\"tor\"]\ndeny = true\n";
-        j.create_file("tor.txt", "192.0.2.0/24\n")?;
         j.create_file("d.toml", &format!("{BASE}{}{route}", feed("tor")))?;
         let r = reloader("d.toml");
         r.start_intel()?;
