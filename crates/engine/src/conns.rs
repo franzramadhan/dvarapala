@@ -59,16 +59,26 @@ impl fmt::Display for ConnsError {
 
 impl std::error::Error for ConnsError {}
 
-/// The client an open connection counts against; `None` when exempt.
+/// The client an open connection counts against, with the generation of its
+/// table entry; `None` when exempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ConnKey(pub Option<Cidr>);
+pub struct ConnKey(Option<(Cidr, u64)>);
+
+/// Per-client table value. `generation` 0 means the entry is new.
+#[derive(Default)]
+struct Count {
+    open: u32,
+    generation: u64,
+}
 
 /// Open connections and new-connection buckets per client prefix, in a
 /// bounded table. Time is an input; not thread-safe, callers lock.
 pub struct Conns {
     config: ConnsConfig,
     /// open connections per client prefix
-    table: Table<Cidr, u32>,
+    table: Table<Cidr, Count>,
+    /// last generation handed to a table entry
+    generation: u64,
     /// `accept`, or a placeholder that only fills new buckets when it is off
     limit: Limit,
 }
@@ -87,6 +97,7 @@ impl Conns {
         };
         Ok(Self {
             table: Table::new(config.max_clients),
+            generation: 0,
             limit,
             config,
         })
@@ -104,7 +115,12 @@ impl Conns {
         };
         let key = Cidr::of(ip, prefix);
         let limit = self.limit;
-        let (bucket, open) = self.table.entry(key, &limit, now);
+        let (bucket, count) = self.table.entry(key, &limit, now);
+        if count.generation == 0 {
+            self.generation += 1;
+            count.generation = self.generation;
+        }
+        let open = &mut count.open;
         let max = self.config.max_per_client;
         if max > 0 && *open >= max {
             return Err(Refused::PerClient);
@@ -113,13 +129,17 @@ impl Conns {
             return Err(Refused::Rate);
         }
         *open += 1;
-        Ok(ConnKey(Some(key)))
+        Ok(ConnKey(Some((key, count.generation))))
     }
 
-    /// Frees the place `key` took; a client evicted since is a no-op.
+    /// Frees the place `key` took; a client evicted since (even if it came
+    /// back) is a no-op.
     pub fn close(&mut self, key: ConnKey) {
-        if let Some(open) = key.0.and_then(|k| self.table.get_mut(&k)) {
-            *open = open.saturating_sub(1);
+        if let Some((k, generation)) = key.0
+            && let Some(count) = self.table.get_mut(&k)
+            && count.generation == generation
+        {
+            count.open = count.open.saturating_sub(1);
         }
     }
 
@@ -246,9 +266,12 @@ mod tests {
         assert_eq!(c.clients(), 2);
         assert_eq!(c.evictions(), 1);
         // the oldest was evicted, its count reset; closing it is a no-op
-        assert!(c.open(ip("192.0.2.1"), t).is_ok());
+        let again = c.open(ip("192.0.2.1"), t).unwrap();
         c.close(first);
         assert_eq!(c.clients(), 2);
+        assert_eq!(c.open(ip("192.0.2.1"), t), Err(Refused::PerClient));
+        c.close(again);
+        assert!(c.open(ip("192.0.2.1"), t).is_ok());
     }
 
     #[test]
