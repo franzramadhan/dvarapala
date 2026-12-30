@@ -208,6 +208,11 @@ impl Detector {
         self.cfg.window
     }
 
+    /// A new heavy hitter threshold, from the next closed window.
+    pub fn set_heavy_min(&mut self, min: u32) {
+        self.cfg.heavy_min = min;
+    }
+
     pub fn state(&self) -> State {
         self.machine.state()
     }

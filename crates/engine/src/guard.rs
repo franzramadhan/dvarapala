@@ -173,6 +173,9 @@ impl<V: Default> Guard<V> {
             return Err(DetectError("attack_rate_factor must be in (0, 1]".into()));
         }
         let detection = self.detector.is_some();
+        if let Some(d) = self.detector.as_mut() {
+            d.set_heavy_min(limit.allowance(d.window()).ceil() as u32);
+        }
         self.limit = limit;
         self.attack_limit = if detection { limit.scaled(f) } else { limit };
         self.enforce = detection && enforce;
