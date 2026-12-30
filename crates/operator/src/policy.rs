@@ -37,6 +37,9 @@ pub const RELOADABLE: &[&str] = &[
     // RFC 0029
     "ml.model",
     "ml.threshold",
+    // RFC 0022, RFC 0024
+    "history.retention",
+    "ml.llm.retention",
     // RFC 0032: all but concurrency.mode
     "concurrency.limit",
     "concurrency.min",
@@ -367,6 +370,23 @@ mod tests {
         );
         for k in RELOADABLE {
             assert!(!restart.contains(k), "{k} needs a restart in reload.rs");
+        }
+        // every key the binary applies in place is on the list
+        let in_place = src
+            .split_once("pub fn in_place(")
+            .and_then(|(_, b)| b.split_once("\n}\n"))
+            .map_or("", |(b, _)| b);
+        for k in [
+            "history.retention",
+            "ml.llm.retention",
+            "ml.model",
+            "ml.threshold",
+        ] {
+            assert!(
+                in_place.contains(k.rsplit_once('.').map_or(k, |(_, l)| l)),
+                "{k}"
+            );
+            assert!(RELOADABLE.contains(&k), "{k} missing from RELOADABLE");
         }
         for k in [
             "trusted_proxies",
