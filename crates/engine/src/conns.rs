@@ -251,6 +251,23 @@ mod tests {
         assert_eq!(c.clients(), 2);
     }
 
+    #[test]
+    fn stale_close_keeps_the_new_entrys_count() {
+        let mut c = conns(ConnsConfig {
+            max_per_client: 1,
+            max_clients: NonZeroUsize::new(2).unwrap(),
+            ..ConnsConfig::default()
+        });
+        let t = Instant::now();
+        let first = c.open(ip("192.0.2.1"), t).unwrap();
+        c.open(ip("192.0.2.2"), t).unwrap();
+        c.open(ip("192.0.2.3"), t).unwrap();
+        // 192.0.2.1 was evicted; it comes back with a count of 0
+        c.open(ip("192.0.2.1"), t).unwrap();
+        c.close(first);
+        assert_eq!(c.open(ip("192.0.2.1"), t), Err(Refused::PerClient));
+    }
+
     /// RFC 0009 case 5
     #[test]
     fn exempt_is_never_limited() {
