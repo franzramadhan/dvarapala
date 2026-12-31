@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use dvarapala_engine::Reply;
@@ -113,7 +114,12 @@ fn tls(ca: Option<&[u8]>) -> Result<ClientConfig, Error> {
             }
         }
     }
-    Ok(ClientConfig::builder()
+    // rustls 0.23.49 deprecates ClientConfig::builder and the ring provider; same stopgap as the operator
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    Ok(ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| Error(format!("store.tls: {e}")))?
         .with_root_certificates(roots)
         .with_no_client_auth())
 }
