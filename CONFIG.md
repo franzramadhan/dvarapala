@@ -675,7 +675,7 @@ the detector its baseline: `rate_limit.rate`, `rate_limit.burst`,
 `[challenge]` (passes stay valid while `secret` is unchanged),
 `[fingerprint]`, `[[routes]]` (route tables start empty when the list
 changes, or when `[[intel.feed]]` is reordered, added to or removed from while a route has `feeds`), `[intel]` (`path` feeds and `geoip` are reread; a `url` feed
-whose keys are unchanged keeps its list and refresh task), `ml.model` and `ml.threshold` (the model file is reread, client
+keeps its list while its `url` is unchanged, even over a lowered `max_entries`: the list stays in force, with a warning, until a refetch succeeds and the new cap applies; another changed key restarts its refresh task, and a failed fetch keeps the list), `ml.model` and `ml.threshold` (the model file is reread, client
 features stay), `[concurrency]` but `mode` (the requests in flight stay) and `[waf]` (the agent connections stay while `endpoint`,
 `max_body` and `max_concurrent` do). Every other key keeps its running value and is named in the
 log line `config reloaded` (`restart=`) until a restart, as are JA4 turned
@@ -978,6 +978,7 @@ Served on `metrics.listen` at `/metrics`.
 | `dvarapala_upstream_degraded_total` | Picks made with no endpoint up |
 | `dvarapala_intel_hits_total{feed,action,mode}` | Requests from clients a feed lists ([RFC 0031](rfc/0031-network-intel.md)), `mode` `enforce` or `observe` |
 | `dvarapala_intel_feed_entries{feed}` | Ranges in the list in force, after merging |
+| `dvarapala_intel_feed_over_cap{feed}` | `1` while the list in force exceeds a lowered `max_entries` and waits for a refetch, else `0` |
 | `dvarapala_intel_feed_refresh_total{feed,result}` | Feed reads and fetches: `ok`, `unchanged`, `fetch_error`, `invalid`, `too_large` (over `max_bytes` or `max_entries`) |
 | `dvarapala_intel_feed_last_success_timestamp_seconds{feed}` | Unix time of the last good read or fetch; alert when a feed goes stale |
 | `dvarapala_concurrency_limit` | The upstream concurrency limit in force ([RFC 0032](rfc/0032-adaptive-concurrency.md)); absent when `[concurrency]` is off |

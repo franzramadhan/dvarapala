@@ -31,7 +31,8 @@ pub struct Running {
 
 impl Running {
     /// Validates `[intel]` and reads every `path` feed and the database;
-    /// changes nothing. A `url` feed with the same config keeps its list.
+    /// changes nothing. A `url` feed with the same `url` keeps its list, even over
+    /// a lowered `max_entries` (see [`Running::commit`]).
     pub fn prepare(&self, cfg: &Config) -> Result<Prepared, String> {
         let intel = &cfg.intel;
         intel.check(cfg.challenge.config(cfg.detection.enabled)?.is_some())?;
@@ -40,7 +41,7 @@ impl Running {
         for f in &intel.feed {
             let kept = running
                 .get(&f.name)
-                .filter(|l| l.source == *f && f.url.is_some());
+                .filter(|l| f.url.is_some() && l.source.url == f.url);
             let list = match (&f.path, kept) {
                 (_, Some(l)) => l.list.clone(),
                 (Some(p), None) => {
@@ -78,10 +79,31 @@ impl Running {
         let mut next = HashMap::with_capacity(p.feeds.len());
         let mut feeds = Vec::with_capacity(p.feeds.len());
         for (f, list) in p.feeds {
-            let task = match running.remove(&f.name).filter(|l| l.source == f) {
-                Some(old) => old.task,
-                None => spawn(&f, p.max_bytes, &list),
+            // a changed key restarts the task but not the list
+            let task = match running.remove(&f.name) {
+                Some(old) if old.source == f => old.task,
+                old => {
+                    if let Some(t) = old.and_then(|o| o.task) {
+                        t.abort();
+                    }
+                    spawn(&f, p.max_bytes, &list)
+                }
             };
+            let entries = list.get().len();
+            metrics::gauge!("dvarapala_intel_feed_entries", "feed" => f.name.clone())
+                .set(entries as f64);
+            // a kept list over a lowered cap stays in force until a refetch succeeds
+            let over = entries > f.max_entries;
+            metrics::gauge!("dvarapala_intel_feed_over_cap", "feed" => f.name.clone())
+                .set(f64::from(u8::from(over)));
+            if over {
+                tracing::warn!(
+                    msg = "intel feed list over max_entries, kept until a refetch succeeds",
+                    feed = f.name.as_str(),
+                    entries,
+                    max_entries = f.max_entries
+                );
+            }
             feeds.push(Feed {
                 name: f.name.clone(),
                 action: f.action.into(),
@@ -139,3 +161,7 @@ impl Drop for Running {
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+#[cfg(all(test, feature = "tls"))]
+#[path = "running_tests.rs"]
+mod tests;
