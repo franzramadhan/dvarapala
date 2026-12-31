@@ -114,13 +114,14 @@ fn tls(ca: Option<&[u8]>) -> Result<ClientConfig, Error> {
             }
         }
     }
-    Ok(
-        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()
-            .map_err(|e| Error(format!("store.tls: {e}")))?
-            .with_root_certificates(roots)
-            .with_no_client_auth(),
-    )
+    // rustls 0.23.48 deprecates the ring provider with no replacement; see RFC-less stopgap in fetch.rs.
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    Ok(ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| Error(format!("store.tls: {e}")))?
+        .with_root_certificates(roots)
+        .with_no_client_auth())
 }
 
 impl Store for Postgres {
