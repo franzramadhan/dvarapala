@@ -139,3 +139,7 @@ impl Drop for Running {
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+#[cfg(all(test, feature = "tls"))]
+#[path = "running_tests.rs"]
+mod tests;
