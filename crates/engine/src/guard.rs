@@ -174,7 +174,7 @@ impl<V: Default> Guard<V> {
         }
         let detection = self.detector.is_some();
         if let Some(d) = self.detector.as_mut() {
-            d.set_heavy_min(limit.allowance(d.window()).ceil() as u32);
+            d.set_heavy_min(limit.allowance(d.window()).ceil() as u32)?;
         }
         self.limit = limit;
         self.attack_limit = if detection { limit.scaled(f) } else { limit };
@@ -359,6 +359,18 @@ mod tests {
         let t = attack_with(&mut g, 50);
         assert!(!g.detector().unwrap().is_heavy(key(1).into()));
         assert_ne!(g.check(key(1), t).verdict, Verdict::Drop);
+    }
+
+    // retune replaces a threshold set by hand, through the same guard
+    #[test]
+    fn retune_overwrites_an_explicit_heavy_hitter_threshold() {
+        let mut g = challenging(ChallengeMode::Off, true);
+        g.detector.as_mut().unwrap().set_heavy_min(1000).unwrap();
+        g.retune(Limit::new(10, 20).unwrap(), true, 0.1, ChallengeMode::Off)
+            .unwrap();
+        let t = attack_with(&mut g, 50);
+        assert!(g.detector().unwrap().is_heavy(key(1).into()));
+        assert_eq!(g.check(key(1), t).verdict, Verdict::Drop);
     }
 
     #[test]
