@@ -2,7 +2,7 @@
 
 | Status | Date | PR | Release |
 |---|---|---|---|
-| draft | 2026-11-13 | #366 | |
+| accepted | 2026-12-31 | #366 | |
 
 > `dvarapala replay` puts the `[intel]` feeds and the GeoIP database in force from local files, so deny, challenge and tag feeds and the route `feeds`, `country` and `asn` matchers give the same verdicts as `serve`. A `url` feed is never fetched: `--feed <name>=<file>` supplies a saved copy.
 
