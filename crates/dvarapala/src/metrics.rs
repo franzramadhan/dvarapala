@@ -30,9 +30,7 @@ pub async fn serve(addr: SocketAddr, handle: PrometheusHandle) -> io::Result<()>
     tracing::info!(%addr, "metrics listening");
     tokio::spawn(async move {
         loop {
-            let Ok((stream, _)) = listener.accept().await else {
-                continue;
-            };
+            let (stream, _) = dvarapala_l4::accept_retry(|| listener.accept()).await;
             let handle = handle.clone();
             let svc = hyper::service::service_fn(move |req: Request<Incoming>| {
                 let res = if req.uri().path() == "/metrics" {
