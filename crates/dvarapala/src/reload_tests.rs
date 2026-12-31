@@ -12,14 +12,23 @@ use super::*;
 const BASE: &str = "upstream = \"http://127.0.0.1:8081\"\nlisten = \"127.0.0.1:8080\"\n";
 
 fn reloader(path: &str) -> Reloader {
+    reloader_with(path, Limit::new(10, 10).unwrap(), None, Instant::now)
+}
+
+fn reloader_with(
+    path: &str,
+    limit: Limit,
+    detection: Option<dvarapala_l7::Detection>,
+    now: fn() -> Instant,
+) -> Reloader {
     let start = config::load(Some(Path::new(path))).unwrap();
     let layer = RateLimitLayer::new(RateLimitConfig {
-        limit: Limit::new(10, 10).unwrap(),
+        limit,
         max_clients: NonZeroUsize::new(16).unwrap(),
         trusted: TrustedProxies::new(Vec::new()),
-        detection: None,
+        detection,
         scoring: None,
-        now: Instant::now,
+        now,
         cluster: None,
         block: None,
         challenge: None,
@@ -241,4 +250,92 @@ fn a_reordered_feed_list_keeps_route_feeds_on_their_names() {
         assert_eq!(status(&layer, "198.51.100.7"), 200);
         Ok(())
     });
+}
+
+thread_local! {
+    // one clock per test thread, so tests cannot move each other's time
+    static SECS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn clock() -> Instant {
+    static BASE: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    *BASE.get_or_init(Instant::now) + std::time::Duration::from_secs(SECS.with(|s| s.get()))
+}
+
+/// Starts at `from` (rate, burst) with detection and floods (a key sends
+/// 50 requests in one 1 s window, 3000 others spread 15 each). Then
+/// reloads `to` from the config file and floods again. Returns the heavy
+/// hitters of the closed window before and after the reload. Every source
+/// sits in its own /24.
+fn heavy_around_reload(
+    from: (u32, u32),
+    to: (u32, u32),
+) -> [Vec<(dvarapala_engine::Cidr, u32)>; 2] {
+    let mut tops = [Vec::new(), Vec::new()];
+    crate::config::jail(|j| {
+        let file = |(rate, burst): (u32, u32)| {
+            format!("{BASE}[rate_limit]\nrate = {rate}\nburst = {burst}\n")
+        };
+        j.create_file("d.toml", &file(from))?;
+        let r = reloader_with(
+            "d.toml",
+            Limit::new(from.0, from.1).unwrap(),
+            Some(dvarapala_l7::Detection {
+                detect: dvarapala_engine::DetectConfig {
+                    warmup_windows: 1,
+                    trigger_windows: 1,
+                    ..Default::default()
+                },
+                enforce: true,
+                attack_rate_factor: 0.1,
+            }),
+            clock,
+        );
+        let layer = r.layer.as_ref().unwrap();
+        let ip = |i: u32| std::net::Ipv4Addr::from(0x0a00_0001 + (i << 8)).to_string();
+        let step = |n| SECS.with(|s| s.set(n));
+        // a baseline window, then a flood window, closed by one request
+        for i in 0..50 {
+            status(layer, &ip(i));
+        }
+        let flood = |at: u64| {
+            step(at);
+            for i in 0..3000 {
+                status(layer, &ip(1000 + i % 200));
+            }
+            for _ in 0..50 {
+                status(layer, &ip(1));
+            }
+            step(at + 1);
+            status(layer, &ip(2000));
+        };
+        flood(1);
+        tops[0] = layer.top();
+        j.create_file("d.toml", &file(to))?;
+        assert!(r.reload().result.is_ok());
+        flood(3);
+        tops[1] = layer.top();
+        Ok(())
+    });
+    tops
+}
+
+// issue 408: a reload that moves rate_limit.rate moves the heavy hitter
+// threshold with it (allowance 300 at 100/200, 20 at 10/10, 1 s window).
+// 50 requests are under the first, over the second; the "before" check
+// fails if the reload is skipped or detection is lost on retune.
+#[test]
+fn reloaded_rate_moves_the_heavy_hitter_threshold() {
+    let [before, after] = heavy_around_reload((100, 200), (10, 10));
+    assert!(before.is_empty(), "{before:?}");
+    assert_eq!(after.len(), 1, "{after:?}");
+    assert!(after[0].1 > 20, "{after:?}");
+}
+
+// and the other way: raising the rate stops listing the key
+#[test]
+fn reloaded_rate_up_stops_listing_the_heavy_hitter() {
+    let [before, after] = heavy_around_reload((10, 10), (100, 200));
+    assert_eq!(before.len(), 1, "{before:?}");
+    assert!(after.is_empty(), "{after:?}");
 }

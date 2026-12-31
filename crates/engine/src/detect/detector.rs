@@ -208,6 +208,17 @@ impl Detector {
         self.cfg.window
     }
 
+    /// A new heavy hitter threshold, from the next closed window.
+    /// A zero threshold would list every source, so it is refused and the
+    /// old one stays.
+    pub fn set_heavy_min(&mut self, min: u32) -> Result<(), DetectError> {
+        if min == 0 {
+            return Err(DetectError("heavy_min must be at least 1".into()));
+        }
+        self.cfg.heavy_min = min;
+        Ok(())
+    }
+
     pub fn state(&self) -> State {
         self.machine.state()
     }
@@ -275,6 +286,14 @@ mod tests {
 
     fn ip(i: u32) -> IpAddr {
         IpAddr::V4(Ipv4Addr::from(0x0a00_0000 | i))
+    }
+
+    #[test]
+    fn set_heavy_min_refuses_zero_and_keeps_the_old_threshold() {
+        let mut d = Detector::new(DetectConfig::default()).unwrap();
+        d.set_heavy_min(7).unwrap();
+        assert!(d.set_heavy_min(0).is_err());
+        assert_eq!(d.cfg.heavy_min, 7);
     }
 
     #[test]
