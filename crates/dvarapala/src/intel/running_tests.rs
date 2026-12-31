@@ -80,7 +80,7 @@ fn a_kept_list_over_a_lowered_max_entries_is_dropped() {
     let ip: IpAddr = "192.0.2.7".parse().unwrap();
     for (cap, kept) in [(1, false), (5, true)] {
         crate::config::jail(|j| {
-            let toml = |cap: usize| format!("{BASE}{FEED}max_entries = {cap}\n");
+            let toml = |cap: usize| format!("{BASE}{FEED}action = \"deny\"\nmax_entries = {cap}\n");
             j.create_file("d.toml", &toml(2))?;
             let (run, layer) = (Running::default(), layer());
             reload(&run, &layer)?;
