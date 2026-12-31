@@ -32,9 +32,7 @@ where
     let handle = Arc::new(handle);
     tokio::spawn(async move {
         loop {
-            let Ok((stream, _)) = listener.accept().await else {
-                continue;
-            };
+            let (stream, _) = crate::accept::accept_retry(|| listener.accept()).await;
             let (handle, tls) = (handle.clone(), tls.clone());
             tokio::spawn(async move {
                 let svc = hyper::service::service_fn(move |req: Request<Incoming>| {
