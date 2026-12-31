@@ -22,6 +22,7 @@ use tokio_rustls::TlsAcceptor;
 /// HTTPS upstream for 127.0.0.1 answering "secure".
 async fn tls_upstream(ca: &Ca) -> SocketAddr {
     let (cert, key) = ca.leaf(&["127.0.0.1"]);
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

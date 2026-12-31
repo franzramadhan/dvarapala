@@ -30,6 +30,7 @@ impl UpstreamTls {
         } else {
             RootCertStore::empty()
         };
+        #[allow(deprecated)]
         let config =
             ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()

@@ -49,6 +49,7 @@ impl CertPair {
         };
         let not_after = expiry::not_after(leaf);
         let key = PrivateKeyDer::from_pem_slice(key).map_err(|e| invalid("private key", &e))?;
+        #[allow(deprecated)]
         let key = CertifiedKey::from_der(chain, key, &ring::default_provider())
             .map_err(|e| invalid("certificate and key", &e))?;
         Ok(Self {

@@ -9,6 +9,7 @@ use rustls::{ClientConfig, ClientConnection, RootCertStore};
 
 /// The handshake message of the first flight rustls sends.
 fn hello() -> Vec<u8> {
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut c = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

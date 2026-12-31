@@ -103,6 +103,7 @@ mod tests {
         let client = Client::builder(TokioExecutor::new())
             .build(tls.connector(true, UpstreamProtocol::Http1).unwrap());
 
+        #[allow(deprecated)]
         let sc = rustls::ServerConfig::builder_with_provider(Arc::new(
             rustls::crypto::ring::default_provider(),
         ))
