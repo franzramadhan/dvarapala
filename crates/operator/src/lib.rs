@@ -1,6 +1,7 @@
 //! RFC 0019: the Kubernetes operator. Routes labeled with a policy go
 //! through a dvarapala gateway the operator runs.
 
+pub mod accept;
 pub mod app;
 pub mod cert;
 pub mod controller;

@@ -9,8 +9,10 @@ mod conn;
 mod limits;
 mod listener;
 pub mod proxy_protocol;
+mod retry;
 
 pub use body::{BodyRate, MinBodyRate, TooSlow, is_too_slow};
 pub use config::{L4Config, L4Error, ProxyProtocol};
 pub use conn::{Activity, Conn, InFlight};
 pub use listener::{Accepted, Listener};
+pub use retry::accept_retry;

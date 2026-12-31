@@ -37,6 +37,9 @@ pub const RELOADABLE: &[&str] = &[
     // RFC 0029
     "ml.model",
     "ml.threshold",
+    // RFC 0022, RFC 0024
+    "history.retention",
+    "ml.llm.retention",
     // RFC 0032: all but concurrency.mode
     "concurrency.limit",
     "concurrency.min",
@@ -368,6 +371,22 @@ mod tests {
         for k in RELOADABLE {
             assert!(!restart.contains(k), "{k} needs a restart in reload.rs");
         }
+        // every key the binary applies in place is on the list
+        let in_place = src
+            .split_once("pub fn in_place(")
+            .and_then(|(_, b)| b.split_once("\n}\n"))
+            .map_or("", |(b, _)| b);
+        for k in [
+            "history.retention",
+            "ml.llm.retention",
+            "ml.model",
+            "ml.threshold",
+        ] {
+            // the part after the section, quoted as in the `in_place` arms
+            let rest = k.split_once('.').map_or(k, |(_, r)| r);
+            assert!(in_place.contains(&format!("\"{rest}\"")), "{k}");
+            assert!(RELOADABLE.contains(&k), "{k} missing from RELOADABLE");
+        }
         for k in [
             "trusted_proxies",
             "rate_limit.rate",
@@ -382,5 +401,24 @@ mod tests {
                 "{k} not in reload.rs"
             );
         }
+    }
+
+    // RFC 0019 case 10, issue 409
+    #[test]
+    fn retention_keys_keep_the_restart_hash() {
+        let h = |a: &str, b: &str| {
+            let a = render(a).unwrap();
+            let b = render(b).unwrap();
+            assert_ne!(a.hash, b.hash);
+            assert_eq!(a.restart_hash, b.restart_hash);
+        };
+        h(
+            "[history]\nretention = \"1d\"\n",
+            "[history]\nretention = \"7d\"\n",
+        );
+        h(
+            "[ml.llm]\nretention = \"1d\"\n",
+            "[ml.llm]\nretention = \"7d\"\n",
+        );
     }
 }
