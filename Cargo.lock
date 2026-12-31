@@ -819,7 +819,6 @@ dependencies = [
 name = "dvarapala-operator"
 version = "0.23.3"
 dependencies = [
- "dvarapala-l4",
  "futures-util",
  "http",
  "http-body-util",

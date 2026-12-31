@@ -9,7 +9,6 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-dvarapala-l4.workspace = true
 http.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["http1", "server"] }
