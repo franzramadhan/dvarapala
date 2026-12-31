@@ -66,6 +66,7 @@ impl Tls {
         record_expiry(&pair);
         let cert = Arc::new(Current(RwLock::new(pair.key)));
         let invalid = |e: rustls::Error| TlsError::Invalid(e.to_string());
+        #[allow(deprecated)]
         let mut sc =
             ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
@@ -104,6 +105,7 @@ impl Tls {
     /// it; TLS 1.3 only, ALPN `h3`, no early data (0-RTT is replayable).
     #[cfg(feature = "http3")]
     pub(crate) fn quic(&self) -> Result<ServerConfig, rustls::Error> {
+        #[allow(deprecated)]
         let mut sc =
             ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_protocol_versions(&[&rustls::version::TLS13])?

@@ -100,6 +100,7 @@ pub fn server_config(pem: &Pem) -> Result<Arc<ServerConfig>, String> {
         .map_err(|e| format!("tls.crt: {e}"))?;
     let key =
         PrivateKeyDer::from_pem_slice(pem.key.as_bytes()).map_err(|e| format!("tls.key: {e}"))?;
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut c = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

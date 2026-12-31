@@ -97,6 +97,7 @@ async fn tls(addr: SocketAddr, pem: &cert::Pem, path: &str, body: &[u8]) -> Stri
     roots
         .add(CertificateDer::from_pem_slice(pem.cert.as_bytes()).unwrap())
         .unwrap();
+    #[allow(deprecated)]
     let config = rustls::ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))

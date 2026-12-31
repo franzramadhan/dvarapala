@@ -91,6 +91,7 @@ fn main() -> ExitCode {
 #[tokio::main]
 async fn run(o: Options) -> Result<(), Box<dyn Error>> {
     // the kube client's TLS takes the process default
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let ns = std::env::var("POD_NAMESPACE").map_err(|_| "POD_NAMESPACE is not set")?;
     let client = Client::try_default().await?;

@@ -33,6 +33,7 @@ async fn tls_upstream(ca: &Ca, names: &[&str]) -> SocketAddr {
 /// answer "secure h2".
 async fn tls_upstream_alpn(ca: &Ca, names: &[&str], alpn: &[&[u8]]) -> SocketAddr {
     let (cert, key) = ca.leaf(names);
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

@@ -15,6 +15,7 @@ fn configs() -> (Arc<ServerConfig>, Arc<ClientConfig>) {
         .self_signed(&key)
         .unwrap();
     let der = CertificateDer::from(cert.der().to_vec());
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let server = ServerConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()

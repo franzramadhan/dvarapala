@@ -113,9 +113,11 @@ fn tls(ca: Option<&[u8]>) -> Result<ClientConfig, Error> {
             }
         }
     }
-    Ok(ClientConfig::builder()
-        .with_root_certificates(roots)
-        .with_no_client_auth())
+    // rustls 0.23.49 deprecates ClientConfig::builder (clippy -D warnings); keep the
+    // process-default provider until the aws-lc-rs RFC replaces it
+    #[allow(deprecated)]
+    let builder = ClientConfig::builder();
+    Ok(builder.with_root_certificates(roots).with_no_client_auth())
 }
 
 impl Store for Postgres {
