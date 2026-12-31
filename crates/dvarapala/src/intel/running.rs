@@ -31,7 +31,7 @@ pub struct Running {
 
 impl Running {
     /// Validates `[intel]` and reads every `path` feed and the database;
-    /// changes nothing. A `url` feed with the same config keeps its list.
+    /// changes nothing. A `url` feed with the same `url` keeps its list.
     pub fn prepare(&self, cfg: &Config) -> Result<Prepared, String> {
         let intel = &cfg.intel;
         intel.check(cfg.challenge.config(cfg.detection.enabled)?.is_some())?;
@@ -40,7 +40,7 @@ impl Running {
         for f in &intel.feed {
             let kept = running
                 .get(&f.name)
-                .filter(|l| l.source == *f && f.url.is_some());
+                .filter(|l| f.url.is_some() && l.source.url == f.url);
             let list = match (&f.path, kept) {
                 (_, Some(l)) => l.list.clone(),
                 (Some(p), None) => {
@@ -78,9 +78,15 @@ impl Running {
         let mut next = HashMap::with_capacity(p.feeds.len());
         let mut feeds = Vec::with_capacity(p.feeds.len());
         for (f, list) in p.feeds {
-            let task = match running.remove(&f.name).filter(|l| l.source == f) {
-                Some(old) => old.task,
-                None => spawn(&f, p.max_bytes, &list),
+            // a changed key restarts the task but not the list
+            let task = match running.remove(&f.name) {
+                Some(old) if old.source == f => old.task,
+                old => {
+                    if let Some(t) = old.and_then(|o| o.task) {
+                        t.abort();
+                    }
+                    spawn(&f, p.max_bytes, &list)
+                }
             };
             feeds.push(Feed {
                 name: f.name.clone(),

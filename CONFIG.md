@@ -675,7 +675,7 @@ the detector its baseline: `rate_limit.rate`, `rate_limit.burst`,
 `[challenge]` (passes stay valid while `secret` is unchanged),
 `[fingerprint]`, `[[routes]]` (route tables start empty when the list
 changes, or when `[[intel.feed]]` is reordered, added to or removed from while a route has `feeds`), `[intel]` (`path` feeds and `geoip` are reread; a `url` feed
-whose keys are unchanged keeps its list and refresh task), `ml.model` and `ml.threshold` (the model file is reread, client
+keeps its list while its `url` is unchanged; another changed key restarts its refresh task, and a failed fetch keeps the list), `ml.model` and `ml.threshold` (the model file is reread, client
 features stay), `[concurrency]` but `mode` (the requests in flight stay) and `[waf]` (the agent connections stay while `endpoint`,
 `max_body` and `max_concurrent` do). Every other key keeps its running value and is named in the
 log line `config reloaded` (`restart=`) until a restart, as are JA4 turned
