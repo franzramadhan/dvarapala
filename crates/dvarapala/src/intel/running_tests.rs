@@ -68,3 +68,33 @@ fn a_url_feed_keeps_its_list_when_its_keys_change() {
         });
     }
 }
+
+// the kept list obeys a changed max_entries
+#[test]
+fn a_kept_list_over_a_lowered_max_entries_is_dropped() {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let _enter = rt.enter();
+    let ip: IpAddr = "192.0.2.7".parse().unwrap();
+    for (cap, kept) in [(1, false), (5, true)] {
+        crate::config::jail(|j| {
+            let toml = |cap: usize| format!("{BASE}{FEED}max_entries = {cap}\n");
+            j.create_file("d.toml", &toml(2))?;
+            let (run, layer) = (Running::default(), layer());
+            reload(&run, &layer)?;
+            let list = lock(&run.feeds)["f"].list.clone();
+            apply(
+                "f",
+                &list,
+                Ok(b"192.0.2.0/24\n198.51.100.0/24\n".to_vec()),
+                2,
+            )?;
+            j.create_file("d.toml", &toml(cap))?;
+            reload(&run, &layer)?;
+            assert_eq!(lock(&run.feeds)["f"].list.contains(ip), kept, "{cap}");
+            Ok(())
+        });
+    }
+}

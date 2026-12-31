@@ -31,16 +31,18 @@ pub struct Running {
 
 impl Running {
     /// Validates `[intel]` and reads every `path` feed and the database;
-    /// changes nothing. A `url` feed with the same `url` keeps its list.
+    /// changes nothing. A `url` feed with the same `url` keeps its list, unless
+    /// the list exceeds a lowered `max_entries`.
     pub fn prepare(&self, cfg: &Config) -> Result<Prepared, String> {
         let intel = &cfg.intel;
         intel.check(cfg.challenge.config(cfg.detection.enabled)?.is_some())?;
         let running = lock(&self.feeds);
         let mut feeds = Vec::with_capacity(intel.feed.len());
         for f in &intel.feed {
-            let kept = running
-                .get(&f.name)
-                .filter(|l| f.url.is_some() && l.source.url == f.url);
+            let kept = running.get(&f.name).filter(|l| {
+                // a list over a lowered cap is dropped: the refetch at respawn enforces it
+                f.url.is_some() && l.source.url == f.url && l.list.get().len() <= f.max_entries
+            });
             let list = match (&f.path, kept) {
                 (_, Some(l)) => l.list.clone(),
                 (Some(p), None) => {
@@ -88,6 +90,8 @@ impl Running {
                     spawn(&f, p.max_bytes, &list)
                 }
             };
+            metrics::gauge!("dvarapala_intel_feed_entries", "feed" => f.name.clone())
+                .set(list.get().len() as f64);
             feeds.push(Feed {
                 name: f.name.clone(),
                 action: f.action.into(),
