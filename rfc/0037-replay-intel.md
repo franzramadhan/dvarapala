@@ -21,7 +21,7 @@ A feed of 100 000 prefixes from a third party can deny a large share of real use
 - Replay reads every `[[intel.feed]]` with a `path`, and `intel.geoip`, at start, with the checks and caps `serve` uses (`intel.max_bytes`, `max_entries`, the line and prefix rules of RFC 0031). Then it puts them in force on the replay layer with their `action` and `mode`. No refresh task, no `config_watch`.
 - A feed that does not load exits with status 2, naming the feed and the file, as a bad `path` feed refuses a start or a reload in `serve`.
 - A `url` feed is never fetched: replay sends nothing (RFC 0016). `--feed <name>=<file>` reads a saved copy of the named feed instead, for a `url` or a `path` feed (for example the list as it was on the day of the log). It may be given more than once. An unknown name exits with status 2.
-- A `url` feed without `--feed` stays empty. An `enforce` `deny` `url` feed without a copy exits with status 2 naming the feed and `--feed`, because replay would report allows where `serve` denies. Any other `url` feed without a copy is shown as `not loaded` in the report and named in the `replay ignores` warning as `intel.feed "<name>" (url)`.
+- A `url` feed without `--feed` stays empty. An `enforce` `deny` or `challenge` `url` feed without a copy exits with status 2 naming the feed and `--feed`, because replay would report allows where `serve` denies or challenges. Any other `url` feed without a copy is shown as `not loaded` in the report and named in the `replay ignores` warning as `intel.feed "<name>" (url)`.
 - Reproducibility: the report has one line per feed (name, source `path`, `url` or `--feed`, entries, sha256 of the file) and one for the GeoIP database (path and the sha256 `intel/geoip.rs` already computes), so two runs that differ show why. `--geoip <file>` is out of scope: the database is the configured `intel.geoip`.
 - `intel.geoip` set on a build without the `geoip` feature exits with status 2, as `serve` does (`intel/geoip.rs`).
 - The report adds the `dvarapala_intel_hits_total` series. `observe` feeds are counted and never change a verdict, as in `serve`.
@@ -66,14 +66,14 @@ No new config key. One new replay argument:
 | 6 | an `observe` `url` feed, no `--feed` | replay | the report shows the feed `not loaded`, one `replay ignores` warning naming `intel.feed "<name>" (url)`, no network connection attempted, its lines allowed | integration |
 | 7 | the same `url` feed, `--feed <name>=<file>` listing `192.0.2.0/24`, `enforce`, `deny` | replay | the listed lines `403` | integration |
 | 8 | `--feed nope=<file>`; a `path` feed with a malformed line; a feed file over `max_bytes` | replay | exit status 2 naming the flag, or the feed, the file and the reason | integration |
-| 9 | a `deny` `url` feed in `enforce`, no `--feed` | replay | exit status 2 naming the feed and `--feed` | integration |
+| 9 | a `deny` `url` feed in `enforce`, no `--feed`; the same with a `challenge` feed | replay | exit status 2 naming the feed and `--feed` | integration |
+| 10 | `--feed` arguments: missing `=`, empty name, empty path, repeated name | argument parsing | refused with the usage line | unit (`replay`) |
+| 11 | `examples/replay.toml` with a `path` feed | `example_configs_load` and the replay of `examples/replay/` | loads, report shows the intel hits | integration |
+| 12 | 1 million lines, 10000 clients, a 100 000 prefix feed | replay, release build | within 10 percent of the RFC 0016 bench without a feed | bench (`dvarapala/benches/replay.rs`) |
 | 13 | a `path` feed and `--feed <name>=<other file>` | replay | the other file's entries are in force, the report line shows its sha256 | integration |
 | 14 | a feed and a database | replay | the report has one line per feed (name, source, entries, sha256) and one for the database with its sha256 | integration (feature `geoip`) |
 | 15 | `intel.geoip` set, build without feature `geoip` | replay | exit status 2, as `serve` | integration |
 | 16 | `trusted_proxies` lists the peer `203.0.113.9`, a `deny` feed in `enforce` lists `192.0.2.7`, a line from peer `203.0.113.9` with `X-Forwarded-For: 192.0.2.7` | replay | `403`; the same line from an unlisted client behind the peer is `200` | integration |
-| 10 | `--feed` arguments: missing `=`, empty name, empty path, repeated name | argument parsing | refused with the usage line | unit (`replay`) |
-| 11 | `examples/replay.toml` with a `path` feed | `example_configs_load` and the replay of `examples/replay/` | loads, report shows the intel hits | integration |
-| 12 | 1 million lines, 10000 clients, a 100 000 prefix feed | replay, release build | within 10 percent of the RFC 0016 bench without a feed | bench (`dvarapala/benches/replay.rs`) |
 
 ## Alternatives
 
