@@ -55,6 +55,7 @@ pub fn apply(
             let entries = list.get().len();
             metrics::gauge!("dvarapala_intel_feed_entries", "feed" => name.to_owned())
                 .set(entries as f64);
+            metrics::gauge!("dvarapala_intel_feed_over_cap", "feed" => name.to_owned()).set(0.0);
             metrics::gauge!(
                 "dvarapala_intel_feed_last_success_timestamp_seconds",
                 "feed" => name.to_owned()

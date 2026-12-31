@@ -9,6 +9,7 @@ use std::time::Instant;
 use dvarapala_engine::{Limit, TrustedProxies};
 use dvarapala_l7::RateLimitConfig;
 
+use super::super::feeds::Failed;
 use super::*;
 
 const BASE: &str = "upstream = \"http://127.0.0.1:8081\"\nlisten = \"127.0.0.1:8080\"\n";
@@ -69,16 +70,17 @@ fn a_url_feed_keeps_its_list_when_its_keys_change() {
     }
 }
 
-// the kept list obeys a changed max_entries
+// a kept list over a lowered max_entries stays in force until a refetch
+// succeeds, then the new cap applies
 #[test]
-fn a_kept_list_over_a_lowered_max_entries_is_dropped() {
+fn a_kept_list_over_a_lowered_max_entries_stays_until_a_refetch() {
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
     let _enter = rt.enter();
     let ip: IpAddr = "192.0.2.7".parse().unwrap();
-    for (cap, kept) in [(1, false), (5, true)] {
+    for cap in [1, 5] {
         crate::config::jail(|j| {
             let toml = |cap: usize| format!("{BASE}{FEED}action = \"deny\"\nmax_entries = {cap}\n");
             j.create_file("d.toml", &toml(2))?;
@@ -93,7 +95,14 @@ fn a_kept_list_over_a_lowered_max_entries_is_dropped() {
             )?;
             j.create_file("d.toml", &toml(cap))?;
             reload(&run, &layer)?;
-            assert_eq!(lock(&run.feeds)["f"].list.contains(ip), kept, "{cap}");
+            let list = lock(&run.feeds)["f"].list.clone();
+            assert!(list.contains(ip), "kept after reload, cap {cap}");
+            // a failed refetch keeps it; a successful one enforces the new cap
+            assert!(apply("f", &list, Err(Failed::TooLarge), cap).is_err());
+            assert!(list.contains(ip), "kept after a failed refetch, cap {cap}");
+            let body = b"203.0.113.0/24\n".to_vec();
+            apply("f", &list, Ok(body), cap)?;
+            assert!(!list.contains(ip), "replaced by the refetch, cap {cap}");
             Ok(())
         });
     }
