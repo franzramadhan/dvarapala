@@ -251,18 +251,22 @@ fn a_reordered_feed_list_keeps_route_feeds_on_their_names() {
     });
 }
 
-static CLOCK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+thread_local! {
+    // one clock per test thread, so tests cannot move each other's time
+    static SECS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
 
 fn clock() -> Instant {
     static BASE: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
-    *BASE.get_or_init(Instant::now)
-        + std::time::Duration::from_secs(CLOCK.load(std::sync::atomic::Ordering::SeqCst))
+    *BASE.get_or_init(Instant::now) + std::time::Duration::from_secs(SECS.with(|s| s.get()))
 }
 
-// issue 408: a reload that raises rate_limit.rate moves the heavy hitter
-// threshold with it (allowance 20 at 10/10, 300 at 100/200, 1 s window)
-#[test]
-fn reloaded_rate_moves_the_heavy_hitter_threshold() {
+/// Starts at 10/10 with detection, reloads `rate`/`burst` from the config
+/// file, floods (a key sends 51 requests in one 1 s window, 3000 others
+/// spread 15 each) and returns the heavy hitters of the closed window.
+/// Every source sits in its own /24.
+fn heavy_after_reload(rate: u32, burst: u32) -> Vec<(dvarapala_engine::Cidr, u32)> {
+    let mut top = Vec::new();
     crate::config::jail(|j| {
         j.create_file(
             "d.toml",
@@ -283,12 +287,12 @@ fn reloaded_rate_moves_the_heavy_hitter_threshold() {
         );
         j.create_file(
             "d.toml",
-            &format!("{BASE}[rate_limit]\nrate = 100\nburst = 200\n"),
+            &format!("{BASE}[rate_limit]\nrate = {rate}\nburst = {burst}\n"),
         )?;
         assert!(r.reload().result.is_ok());
         let layer = r.layer.as_ref().unwrap();
-        let ip = |i: u32| std::net::Ipv4Addr::from(0xc633_6400 | i).to_string();
-        let step = |n| CLOCK.store(n, std::sync::atomic::Ordering::SeqCst);
+        let ip = |i: u32| std::net::Ipv4Addr::from(0x0a00_0001 + (i << 8)).to_string();
+        let step = |n| SECS.with(|s| s.set(n));
         for i in 0..50 {
             status(layer, &ip(i));
         }
@@ -301,8 +305,26 @@ fn reloaded_rate_moves_the_heavy_hitter_threshold() {
         }
         step(2);
         status(layer, &ip(2000));
-        // 50 requests is under the new allowance of 300
-        assert!(layer.top().is_empty(), "{:?}", layer.top());
+        top = layer.top();
         Ok(())
     });
+    top
+}
+
+// issue 408: a reload that raises rate_limit.rate moves the heavy hitter
+// threshold with it (allowance 20 at 10/10, 300 at 100/200, 1 s window)
+#[test]
+fn reloaded_rate_moves_the_heavy_hitter_threshold() {
+    // 51 requests is under the new allowance of 300
+    let top = heavy_after_reload(100, 200);
+    assert!(top.is_empty(), "{top:?}");
+}
+
+// the same flood is listed when the reload keeps the allowance at 20, so the
+// test above fails when detection is lost on reload
+#[test]
+fn reloaded_rate_below_the_flood_still_lists_the_heavy_hitter() {
+    let top = heavy_after_reload(10, 10);
+    assert_eq!(top.len(), 1, "{top:?}");
+    assert!(top[0].1 > 20, "{top:?}");
 }

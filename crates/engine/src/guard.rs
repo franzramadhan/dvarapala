@@ -173,6 +173,8 @@ impl<V: Default> Guard<V> {
             return Err(DetectError("attack_rate_factor must be in (0, 1]".into()));
         }
         let detection = self.detector.is_some();
+        // the only step that can still fail, and it fails before it stores
+        // anything: an Err leaves the guard as it was
         if let Some(d) = self.detector.as_mut() {
             d.set_heavy_min(limit.allowance(d.window()).ceil() as u32)?;
         }
