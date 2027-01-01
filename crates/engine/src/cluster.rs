@@ -286,6 +286,22 @@ mod tests {
         assert_eq!(c.replicas(), 3);
     }
 
+    // issue 411: totals of a closed window do not throttle the next one
+    #[test]
+    fn totals_of_a_closed_window_do_not_throttle() {
+        let mut c = cluster(10);
+        let t = Instant::now();
+        c.apply(
+            Reply {
+                totals: vec![(key(1), 120)],
+                ..Reply::default()
+            },
+            t,
+            10_001,
+        );
+        assert_eq!(c.check(key(1), t), None);
+    }
+
     // RFC 0010 case 3
     #[test]
     fn overshoot_is_bounded_by_replicas_rate_and_interval() {
