@@ -71,6 +71,8 @@ impl Pending {
 pub struct Reply {
     /// Live replicas, this one included.
     pub replicas: u32,
+    /// Start (unix ms) of the window `totals` were counted in: the batch's.
+    pub window_start: u64,
     /// Cluster count of the window for each client in the batch.
     pub totals: Vec<(ClientKey, u64)>,
     /// Listed heavy hitters and how long they stay listed.
@@ -189,9 +191,10 @@ impl Cluster {
         if let Some(limit) = self.cfg.limit {
             let allowance = limit.allowance(self.cfg.window);
             let w = self.window_ms();
-            let left = Duration::from_millis(w - unix_ms % w);
+            // the reply may land after the window it counted closed
+            let left = Duration::from_millis((reply.window_start + w).saturating_sub(unix_ms));
             for (key, total) in reply.totals {
-                if total as f64 > allowance {
+                if total as f64 > allowance && !left.is_zero() {
                     self.throttled.insert(key, now + left);
                 }
             }
@@ -284,6 +287,22 @@ mod tests {
         assert_eq!(c.check(key(2), t), None);
         assert_eq!(c.check(key(1), t + Duration::from_secs(6)), None);
         assert_eq!(c.replicas(), 3);
+    }
+
+    // issue 411: totals of a closed window do not throttle the next one
+    #[test]
+    fn totals_of_a_closed_window_do_not_throttle() {
+        let mut c = cluster(10);
+        let t = Instant::now();
+        c.apply(
+            Reply {
+                totals: vec![(key(1), 120)],
+                ..Reply::default()
+            },
+            t,
+            10_001,
+        );
+        assert_eq!(c.check(key(1), t), None);
     }
 
     // RFC 0010 case 3

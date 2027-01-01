@@ -75,6 +75,7 @@ impl Store for Memory {
             totals,
             heavy,
             pauses,
+            ..Reply::default()
         })
     }
 }
