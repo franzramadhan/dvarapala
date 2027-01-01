@@ -98,7 +98,8 @@ async fn run<S: Store>(
         };
         metrics::histogram!("dvarapala_store_sync_seconds").record(start.elapsed().as_secs_f64());
         match result {
-            Ok(reply) => {
+            Ok(mut reply) => {
+                reply.window_start = batch.window_start;
                 let replicas = reply.replicas;
                 lock().apply(reply, Instant::now(), unix_ms());
                 metrics::gauge!("dvarapala_store_replicas").set(f64::from(replicas));
