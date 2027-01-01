@@ -271,6 +271,31 @@ async fn max_list_keeps_the_longest_lived<S: Store>(b: Backend<S>) {
     assert_eq!(pauses, ["p3", "p4", "p5"]);
 }
 
+// the throttle ends with the window the totals counted, not a window after the reply
+async fn throttle_ends_with_the_counted_window<S: Store>(b: Backend<S>) {
+    let window = Duration::from_secs(2);
+    let w = window.as_millis() as u64;
+    let limit = Limit::new(10, 10).unwrap();
+    let (a, _c) = pair(&b, config(Some(limit), window)).await;
+    while unix_ms() % w > 50 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let end = unix_ms() - unix_ms() % w + w;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    for _ in 0..100 {
+        lock(&a).record(key());
+    }
+    let throttled = until(Duration::from_secs(1), || {
+        lock(&a).check(key(), Instant::now()).is_some()
+    })
+    .await;
+    assert!(throttled);
+    while unix_ms() < end + 150 {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(lock(&a).check(key(), Instant::now()).is_none());
+}
+
 macro_rules! cases {
     ($backend:ident, $make:expr, $($case:ident),*) => {
         mod $backend {
@@ -303,7 +328,8 @@ macro_rules! all_cases {
             heavy_hitter_is_dropped_everywhere,
             lost_store_fails_open_and_recovers,
             max_keys_bounds_a_round,
-            max_list_keeps_the_longest_lived
+            max_list_keeps_the_longest_lived,
+            throttle_ends_with_the_counted_window
         );
     };
 }

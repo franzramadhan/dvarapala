@@ -72,10 +72,10 @@ impl Store for Memory {
         let pauses = longest_lived(&s.pauses, &c, r.max_list, now);
         Ok(Reply {
             replicas,
-            window_start: r.batch.window_start,
             totals,
             heavy,
             pauses,
+            ..Reply::default()
         })
     }
 }
