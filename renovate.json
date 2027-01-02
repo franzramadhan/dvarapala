@@ -12,14 +12,26 @@
   },
   "packageRules": [
     {
+      "description": "Green minor, patch, pin and digest PRs merge themselves once every required check passes; major updates stay manual",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "automerge": true,
+      "platformAutomerge": true
+    },
+    {
       "description": "kube pins k8s-openapi: bump them in one PR, and k8s-openapi only when a kube release accepts it",
       "matchPackageNames": ["kube", "k8s-openapi"],
       "groupName": "kube"
     },
     {
+      "description": "h3 and h3-quinn must move together: split PRs fail to build",
+      "matchPackageNames": ["h3", "h3-quinn"],
+      "groupName": "h3"
+    },
+    {
       "description": "A new nightly changes the checked-in XDP object (crates/xdp/dvarapala-xdp.o): monthly, and the PR needs the rebuilt object from the test job's artifact",
       "matchFileNames": ["crates/xdp-ebpf/rust-toolchain.toml"],
-      "schedule": ["* * 1 * *"]
+      "schedule": ["* * 1 * *"],
+      "automerge": false
     }
   ]
 }
